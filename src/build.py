@@ -15,6 +15,15 @@ OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "
 DOMAIN = "trysafebox.app"
 BASE = f"https://{DOMAIN}/"
 STORE = "https://apps.apple.com/app/id1577066512"
+# App Store campaign links (App Store Connect › Analytics › Acquisition › Campaigns): Apple counts the product page
+# views, downloads, sessions and proceeds of people who came through each link. Nothing runs on the site and
+# nothing is stored about visitors; Apple reports only totals, from people who share data with developers.
+PROVIDER_TOKEN = "123285673"  # Byte Tech's App Store Connect provider ID ("pt" in the generated campaign link)
+def store(L, place):
+    """The App Store link for one button: campaign web-<language>-<place>, e.g. web-fr-hero (40 characters max)."""
+    if not PROVIDER_TOKEN:
+        return STORE
+    return f"https://apps.apple.com/app/apple-store/id1577066512?pt={PROVIDER_TOKEN}&ct=web-{L['hreflang'].lower()}-{place}&mt=8"
 POLICY = BASE + "privacy/"
 TERMS = BASE + "terms/"
 SUPPORT = BASE + "support/"
@@ -131,7 +140,7 @@ def page(L):
 <div class="wrap bar">
 <a class="brand" href="{up}{L["path"] or "./"}"><img src="{up}images/icon-192.png" width="32" height="32" alt="">SafeBox</a>
 <nav aria-label="SafeBox"><a href="#features">{e(n[0])}</a><a href="#privacy">{e(n[1])}</a><a href="#plans">{e(n[2])}</a><a href="#faq">{e(n[3])}</a></nav>
-<a class="btn btn-sm" href="{STORE}">{e(L["cta"])}</a>
+<a class="btn btn-sm" href="{e(store(L, "top"))}">{e(L["cta"])}</a>
 </div>
 </header>
 <main id="main">
@@ -139,7 +148,7 @@ def page(L):
 <div class="wrap">
 <h1>{e(L["h1"])}</h1>
 <p class="lede">{e(L["intro"])}</p>
-<p><a class="btn" href="{STORE}">{e(L["cta"])}</a></p>
+<p><a class="btn" href="{e(store(L, "hero"))}">{e(L["cta"])}</a></p>
 <p class="meta">{e(L["meta_line"])}</p>
 </div>
 <img class="hero-img" src="{img}/hero.jpg" width="1200" height="514" fetchpriority="high" alt="{e(L["hero_alt"])}">
@@ -185,14 +194,14 @@ def page(L):
 <div class="faq">
 {faq}
 </div>
-<p class="center"><a class="btn" href="{STORE}">{e(L["cta"])}</a></p>
+<p class="center"><a class="btn" href="{e(store(L, "faq"))}">{e(L["cta"])}</a></p>
 </div>
 </section>
 </main>
 <footer class="foot">
 <div class="wrap">
 <p class="langs"><span>{e(L["footer_lang"])}:</span> {switch}</p>
-<p><a href="{POLICY}">{e(L["footer_privacy"])}</a> · <a href="{SUPPORT}">{e(L["footer_support"])}</a>: <a href="mailto:{MAIL}">{MAIL}</a> · <a href="{STORE}">App Store</a></p>
+<p><a href="{POLICY}">{e(L["footer_privacy"])}</a> · <a href="{SUPPORT}">{e(L["footer_support"])}</a>: <a href="mailto:{MAIL}">{MAIL}</a> · <a href="{e(store(L, "footer"))}">App Store</a></p>
 <p class="small">{e(L["footer_made"])} © 2026 Byte Tech Labs. iPhone, iPad, iCloud, Face ID and App Store are trademarks of Apple Inc.</p>
 </div>
 </footer>
@@ -237,7 +246,7 @@ llms = f"""# SafeBox: Photo & File Vault
 
 > {EN["intro"]}
 
-SafeBox is an app for iPhone, iPad and iPhone Duo, by Byte Tech Labs. App Store: {STORE}
+SafeBox is an app for iPhone, iPad and iPhone Duo, by Byte Tech Labs. App Store: {store(EN, "llms")}
 
 ## Features
 
