@@ -24,6 +24,14 @@ def store(L, place):
     if not PROVIDER_TOKEN:
         return STORE
     return f"https://apps.apple.com/app/apple-store/id1577066512?pt={PROVIDER_TOKEN}&ct=web-{L['hreflang'].lower()}-{place}&mt=8"
+# Cloudflare Web Analytics (dash.cloudflare.com › Analytics & Logs › Web Analytics › Add a site › trysafebox.app):
+# cookieless page-view counts. Paste the site's token here; with no token the beacon is left out of every page.
+CF_BEACON_TOKEN = "8265f8f094d646b29f1442b54c34e9e0"
+def beacon():
+    if not CF_BEACON_TOKEN:
+        return ""
+    cfg = json.dumps({"token": CF_BEACON_TOKEN})
+    return f"<script defer src=\"https://static.cloudflareinsights.com/beacon.min.js\" data-cf-beacon='{cfg}'></script>\n"
 POLICY = BASE + "privacy/"
 TERMS = BASE + "terms/"
 SUPPORT = BASE + "support/"
@@ -133,7 +141,7 @@ def page(L):
 <meta name="twitter:description" content="{e(L["desc"])}">
 <meta name="twitter:image" content="{BASE}images/{L["img"]}/hero.jpg">
 {jsonld(L)}
-</head>
+{beacon()}</head>
 <body>
 <a class="skip" href="#main">{e(L["skip"])}</a>
 <header class="top">
@@ -214,6 +222,12 @@ if os.path.isdir(OUT):
     shutil.rmtree(OUT)
 shutil.copytree(os.path.join(HERE, "static"), OUT)
 shutil.copytree(os.path.join(HERE, "legal"), OUT, dirs_exist_ok=True)
+for doc in ("privacy", "terms", "support"):
+    p = os.path.join(OUT, doc, "index.html")
+    with open(p) as f:
+        html = f.read()
+    with open(p, "w") as f:
+        f.write(html.replace("</head>", beacon() + "</head>", 1))
 with open(os.path.join(OUT, "CNAME"), "w") as f:
     f.write(DOMAIN + "\n")
 open(os.path.join(OUT, ".nojekyll"), "w").close()
