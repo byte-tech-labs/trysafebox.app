@@ -32,6 +32,37 @@ def beacon():
         return ""
     cfg = json.dumps({"token": CF_BEACON_TOKEN})
     return f"<script defer src=\"https://static.cloudflareinsights.com/beacon.min.js\" data-cf-beacon='{cfg}'></script>\n"
+# App Store button clicks: each button goes to /get/<campaign>/, a tiny page that Cloudflare counts as a page view
+# and that forwards straight to the campaign link. Clicks per button = page views of /get/web-<lang>-<place>/.
+PLACES = ("top", "hero", "faq", "footer")
+def campaign(L, place): return f"web-{L['hreflang'].lower()}-{place}"
+def go(L, place): return f"/get/{campaign(L, place)}/"
+def get_page(L, place):
+    dest = store(L, place)
+    return f'''<!doctype html>
+<html lang="{L["html_lang"]}" dir="{L.get("dir", "ltr")}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(L["cta"])}</title>
+<meta name="robots" content="noindex, nofollow">
+<noscript><meta http-equiv="refresh" content="0; url={e(dest)}"></noscript>
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="stylesheet" href="/style.css">
+{beacon()}<script>
+(function () {{
+  var to = {json.dumps(dest)}, done = false;
+  function go() {{ if (!done) {{ done = true; location.replace(to); }} }}
+  addEventListener("load", function () {{ setTimeout(go, 150); }});
+  setTimeout(go, 1500);
+}})();
+</script>
+</head>
+<body>
+<main class="wrap center" style="padding-top:30vh"><p><a class="btn" href="{e(dest)}">{e(L["cta"])}</a></p></main>
+</body>
+</html>
+'''
 POLICY = BASE + "privacy/"
 TERMS = BASE + "terms/"
 SUPPORT = BASE + "support/"
@@ -148,7 +179,7 @@ def page(L):
 <div class="wrap bar">
 <a class="brand" href="{up}{L["path"] or "./"}"><img src="{up}images/icon-192.png" width="32" height="32" alt="">SafeBox</a>
 <nav aria-label="SafeBox"><a href="#features">{e(n[0])}</a><a href="#privacy">{e(n[1])}</a><a href="#plans">{e(n[2])}</a><a href="#faq">{e(n[3])}</a></nav>
-<a class="btn btn-sm" href="{e(store(L, "top"))}">{e(L["cta"])}</a>
+<a class="btn btn-sm" href="{go(L, "top")}">{e(L["cta"])}</a>
 </div>
 </header>
 <main id="main">
@@ -156,7 +187,7 @@ def page(L):
 <div class="wrap">
 <h1>{e(L["h1"])}</h1>
 <p class="lede">{e(L["intro"])}</p>
-<p><a class="btn" href="{e(store(L, "hero"))}">{e(L["cta"])}</a></p>
+<p><a class="btn" href="{go(L, "hero")}">{e(L["cta"])}</a></p>
 <p class="meta">{e(L["meta_line"])}</p>
 </div>
 <img class="hero-img" src="{img}/hero.jpg" width="1200" height="514" fetchpriority="high" alt="{e(L["hero_alt"])}">
@@ -202,14 +233,14 @@ def page(L):
 <div class="faq">
 {faq}
 </div>
-<p class="center"><a class="btn" href="{e(store(L, "faq"))}">{e(L["cta"])}</a></p>
+<p class="center"><a class="btn" href="{go(L, "faq")}">{e(L["cta"])}</a></p>
 </div>
 </section>
 </main>
 <footer class="foot">
 <div class="wrap">
 <p class="langs"><span>{e(L["footer_lang"])}:</span> {switch}</p>
-<p><a href="{POLICY}">{e(L["footer_privacy"])}</a> · <a href="{SUPPORT}">{e(L["footer_support"])}</a>: <a href="mailto:{MAIL}">{MAIL}</a> · <a href="{e(store(L, "footer"))}">App Store</a></p>
+<p><a href="{POLICY}">{e(L["footer_privacy"])}</a> · <a href="{SUPPORT}">{e(L["footer_support"])}</a>: <a href="mailto:{MAIL}">{MAIL}</a> · <a href="{go(L, "footer")}">App Store</a></p>
 <p class="small">{e(L["footer_made"])} © 2026 Byte Tech Labs. iPhone, iPad, iCloud, Face ID and App Store are trademarks of Apple Inc.</p>
 </div>
 </footer>
@@ -238,6 +269,13 @@ for L in LANGS:
     with open(os.path.join(d, "index.html"), "w") as f:
         f.write(page(L))
 
+for L in LANGS:
+    for place in PLACES:
+        d = os.path.join(OUT, "get", campaign(L, place))
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "index.html"), "w") as f:
+            f.write(get_page(L, place))
+
 # sitemap
 alts = "".join(f'\n    <xhtml:link rel="alternate" hreflang="{x["hreflang"]}" href="{url(x)}"/>' for x in LANGS)
 alts += f'\n    <xhtml:link rel="alternate" hreflang="x-default" href="{BASE}"/>'
@@ -250,8 +288,8 @@ bots = ["GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-User", "
 with open(os.path.join(OUT, "robots.txt"), "w") as f:
     f.write("# SafeBox website: every crawler, including AI assistants and AI search, is welcome.\n\n")
     for b in bots:
-        f.write(f"User-agent: {b}\nAllow: /\n\n")
-    f.write("User-agent: *\nAllow: /\n\n")
+        f.write(f"User-agent: {b}\nAllow: /\nDisallow: /get/\n\n")
+    f.write("User-agent: *\nAllow: /\nDisallow: /get/\n\n")
     f.write(f"Sitemap: {BASE}sitemap.xml\n")
 
 # llms.txt: a plain-text summary for AI assistants, built from the English copy so it stays in sync
